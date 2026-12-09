@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f7f8fa">
+<title>あなクラ2 乗換案内</title>
+<style>
+:root{--bg:#f5f6f8;--surface:#fff;--text:#20242b;--muted:#727985;--line:#e3e6eb;--brand:#1769aa;--brand-dark:#105386;--focus:#dceeff;--shadow:0 2px 10px #1720330c}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Yu Gothic UI","Meiryo",sans-serif;font-size:14px}
+header{background:#fff;border-bottom:1px solid var(--line)}
+.head{max-width:1080px;margin:auto;padding:17px 22px;display:flex;align-items:center;gap:12px}
+.logo{width:36px;height:36px;border-radius:10px;background:var(--brand);color:white;display:grid;place-items:center;font-weight:900;font-size:17px}
+.brand-title{font-size:18px;font-weight:800;letter-spacing:.02em}.brand-sub{font-size:11px;color:var(--muted);margin-top:2px}
+main{max-width:1080px;margin:28px auto;padding:0 18px}
+.page-title{font-size:23px;font-weight:800;margin:0 0 5px}.page-desc{color:var(--muted);margin:0 0 20px;font-size:13px}
+.layout{display:grid;grid-template-columns:minmax(300px,390px) minmax(0,1fr);gap:18px;align-items:start}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.search-panel{padding:20px}
+.section-label{font-size:12px;font-weight:800;color:#5c6470;margin-bottom:14px;letter-spacing:.04em}
+.field{position:relative;margin-bottom:12px}
+.field label{display:block;font-size:12px;font-weight:700;color:#626a76;margin:0 0 6px}
+.input-wrap{position:relative}
+.field input{width:100%;height:48px;border:1px solid #d5dae2;border-radius:9px;padding:0 42px 0 13px;font:inherit;font-size:15px;background:#fff;outline:none}
+.field input:focus{border-color:var(--brand);box-shadow:0 0 0 3px #1769aa18}
+.field input::placeholder{color:#a1a7b0}
+.field .field-icon{position:absolute;right:13px;top:14px;color:#858d99;pointer-events:none}
+.suggestions{display:none;position:absolute;top:calc(100% + 3px);left:0;right:0;max-height:230px;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:9px;box-shadow:0 8px 20px #1720331a;z-index:10}
+.suggestions.open{display:block}
+.suggestion{width:100%;border:0;background:white;text-align:left;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;font:inherit}
+.suggestion:hover,.suggestion:focus{background:#f1f6fb;outline:none}
+.suggestion small{color:var(--muted);font-size:11px}
+.swap-row{display:flex;justify-content:flex-end;margin:-3px 0 8px}
+.swap{border:1px solid var(--line);background:#fff;color:var(--brand);border-radius:8px;padding:6px 11px;font-size:12px;font-weight:700;cursor:pointer}
+.swap:hover{background:#f3f8fd}
+.search-btn{width:100%;height:48px;border:0;border-radius:9px;background:var(--brand);color:white;font-size:15px;font-weight:800;cursor:pointer;margin-top:5px}
+.search-btn:hover{background:var(--brand-dark)}
+.clear-btn{width:100%;height:38px;border:0;background:transparent;color:var(--muted);font-size:12px;cursor:pointer;margin-top:5px}
+.hint{font-size:11px;color:var(--muted);line-height:1.65;margin:12px 0 0}
+.results{min-width:0}
+.empty{padding:34px 20px;text-align:center;color:var(--muted)}
+.empty-icon{font-size:28px;margin-bottom:10px}
+.result-head{padding:18px 20px 14px;border-bottom:1px solid var(--line)}
+.result-head strong{font-size:16px}
+.result-head p{font-size:12px;color:var(--muted);margin:5px 0 0}
+.route-card{padding:17px 20px;border-bottom:1px solid var(--line)}
+.route-card:last-child{border-bottom:0}
+.route-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.route-label{font-size:12px;font-weight:800;color:var(--brand)}
+.route-stats{display:flex;gap:14px;align-items:baseline}
+.stat{text-align:right}.stat b{font-size:20px}.stat span{font-size:10px;color:var(--muted);margin-left:3px}
+.journey{display:flex;gap:12px}
+.timeline{width:13px;flex:0 0 13px;display:flex;flex-direction:column;align-items:center;padding-top:5px}
+.dot{width:10px;height:10px;border:2px solid #9ca4af;border-radius:50%;background:#fff;z-index:1;flex:none}
+.dot.first,.dot.last{border-color:var(--brand);background:var(--brand)}
+.track{width:3px;min-height:29px;flex:1;background:#cbd1d9}
+.stops{flex:1;min-width:0}
+.stop{min-height:48px;padding-bottom:12px}
+.stop:last-child{min-height:22px;padding-bottom:0}
+.stop-name{font-size:15px;font-weight:750;line-height:1.3}
+.stop-caption{font-size:11px;color:var(--muted);margin-top:4px}
+.ride-label{display:inline-flex;align-items:center;gap:6px;margin-top:6px;font-size:11px;font-weight:750;color:#424955}
+.colorbar{width:20px;height:5px;border-radius:4px;display:inline-block}
+.transfer{display:flex;align-items:center;gap:8px;padding:0 0 12px;color:#6b7280;font-size:11px}
+.transfer-mark{width:18px;height:18px;border-radius:50%;background:#f0f2f5;display:grid;place-items:center;font-size:11px}
+.segment-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.segment{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:11px;color:#4e5662}
+.segment i{width:15px;height:4px;border-radius:4px}
+.notice{padding:12px 16px;color:#68717d;font-size:11px;line-height:1.6;background:#fafbfc;border-top:1px solid var(--line)}
+.lower{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+.info-panel{padding:16px}
+.info-title{font-size:12px;font-weight:800;margin-bottom:10px}
+.line-groups{display:grid;gap:11px}
+.group-title{font-size:11px;font-weight:800;color:#5c6470;margin-bottom:5px}
+.line-chips{display:flex;flex-wrap:wrap;gap:6px}
+.line-chip{display:inline-flex;align-items:center;gap:6px;background:#f7f8fa;border:1px solid var(--line);border-radius:6px;padding:5px 7px;font-size:10px;color:#4b535f}
+.line-chip i{width:16px;height:4px;border-radius:4px}
+.history-list{display:flex;flex-wrap:wrap;gap:6px}
+.history-btn{border:1px solid var(--line);background:#fff;border-radius:7px;padding:7px 9px;font-size:11px;color:#4b535f;cursor:pointer}
+.history-btn:hover{background:#f2f7fc}
+footer{max-width:1080px;margin:18px auto 0;padding:0 18px 28px;color:#858c97;font-size:10px;line-height:1.6}
+@media(max-width:760px){main{margin:20px auto;padding:0 12px}.head{padding:14px 15px}.layout{grid-template-columns:1fr;gap:14px}.search-panel{padding:17px}.lower{grid-template-columns:1fr}.page-title{font-size:20px}.route-card{padding:15px}.route-head{align-items:flex-start}}
+</style>
+</head>
+<body>
+<header><div class="head"><div class="logo">あ</div><div><div class="brand-title">あなクラ2 乗換案内</div><div class="brand-sub">ANACLUB 2 TRANSIT GUIDE</div></div></div></header>
+<main>
+<h1 class="page-title">乗換案内</h1>
+<p class="page-desc">出発駅と到着駅を入力して、利用するルートを検索できます。</p>
+<div class="layout">
+<section class="panel search-panel">
+<div class="section-label">経路検索</div>
+<div class="field"><label for="from">出発</label><div class="input-wrap"><input id="from" type="text" placeholder="駅名を入力" autocomplete="off"><span class="field-icon">●</span><div class="suggestions" id="from-suggest"></div></div></div>
+<div class="swap-row"><button class="swap" id="swap" type="button">⇅ 出発・到着を入れ替え</button></div>
+<div class="field"><label for="to">到着</label><div class="input-wrap"><input id="to" type="text" placeholder="駅名を入力" autocomplete="off"><span class="field-icon">◎</span><div class="suggestions" id="to-suggest"></div></div></div>
+<button class="search-btn" id="search" type="button">検索する</button>
+<button class="clear-btn" id="clear" type="button">入力をクリア</button>
+<p class="hint">駅名の一部を入力すると候補が表示されます。ひらがな・漢字の駅名に対応しています。</p>
+</section>
+<section class="panel results" id="results" aria-live="polite"><div class="empty"><div class="empty-icon">↔</div><strong>ルートを検索してください</strong><p>出発駅と到着駅を入力すると、利用路線と乗換駅を表示します。</p></div></section>
+</div>
+<div class="lower">
+<section class="panel info-panel"><div class="info-title">路線・事業者</div><div class="line-groups" id="line-groups"></div></section>
+<section class="panel info-panel"><div class="info-title">最近の検索</div><div class="history-list" id="history"><span class="hint">検索履歴はありません。</span></div></section>
+</div>
+</main>
+<footer>※路線・駅・接続関係は、提供された「あなクラ2 路線ネットワーク」図をもとに構成しています。所要時間・運賃・運行時刻は未設定のため表示しません。</footer>
+<script>
+const lines = [
+{id:'high1',group:'高麗電気軌道',name:'1系統',color:'#f7941d',stations:['北千里','千里中央','東千里','高麗中央','高麗']},
+{id:'high2',group:'高麗電気軌道',name:'2系統',color:'#d5e51b',stations:['前田港','原発前','高麗中央']},
+{id:'takada',group:'前田電気軌道',name:'高田線',color:'#353535',stations:['高麗中央','初音','盛岡','前田北口']},
+{id:'hiramatsu',group:'その他の路線',name:'平松線',color:'#159b62',stations:['高麗','竹輪みなと','前田中央','田本','富山','平松']},
+{id:'nishitani',group:'その他の路線',name:'西谷線',color:'#1ca9a4',stations:['西谷','西前田','前田中央']},
+{id:'korai',group:'その他の路線',name:'高麗線',color:'#929292',stations:['北千里','東高麗','新小田原']},
+{id:'maeda',group:'その他の路線',name:'前田線',color:'#f15b24',stations:['南前田','田本北口','田本','本前田','東前田']},
+{id:'sawa',group:'その他の路線',name:'佐波本線',color:'#f477a8',stations:['佐波鉄竹輪みなと','佐波鉄日本','佐波鉄富山']},
+{id:'hirai',group:'その他の路線',name:'平井線',color:'#32b6df',stations:['高麗','竹輪みなと','前田中央','田本','富山']},
+{id:'iguchi',group:'その他の路線',name:'井口線',color:'#33358b',stations:['高麗','竹輪みなと','前田中央','田本','富山','みどりヶ丘','冬月山']},
+{id:'odawara',group:'その他の路線',name:'小田原線',color:'#c92e36',stations:['高麗','小田原','森林公園']},
+{id:'monorail',group:'その他の路線',name:'モノレール',color:'#0878bd',stations:['森林公園','北前田','前田中央']},
+{id:'yamato',group:'その他の路線',name:'大和線',color:'#79c943',stations:['ずんだ','千里岬','大和','前田北口']},
+{id:'takewa',group:'その他の路線',name:'竹輪港線',color:'#8b633f',stations:['初音','港南','竹輪みなと']}
+];
+const stationNames=[...new Set(lines.flatMap(l=>l.stations))];
+const lineByName=Object.fromEntries(lines.map(l=>[l.name,l]));
+const adjacency=new Map();
+function addEdge(a,b,line){if(!adjacency.has(a))adjacency.set(a,[]);if(!adjacency.has(b))adjacency.set(b,[]);adjacency.get(a).push({to:b,line});adjacency.get(b).push({to:a,line});}
+for(const line of lines){for(let i=0;i<line.stations.length-1;i++)addEdge(line.stations[i],line.stations[i+1],line);}
+function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function setupSuggest(id){
+ const input=document.getElementById(id),box=document.getElementById(id+'-suggest');
+ function close(){box.classList.remove('open');box.innerHTML='';}
+ input.addEventListener('input',()=>{
+  const q=input.value.trim().toLocaleLowerCase('ja');
+  if(!q){close();return;}
+  const found=stationNames.filter(n=>n.toLocaleLowerCase('ja').includes(q)).slice(0,9);
+  box.innerHTML=found.map(n=>'<button class="suggestion" type="button" data-name="'+escapeHtml(n)+'"><span>'+escapeHtml(n)+'</span><small>駅</small></button>').join('');
+  box.classList.toggle('open',found.length>0);
+ });
+ box.addEventListener('click',e=>{const b=e.target.closest('[data-name]');if(!b)return;input.value=b.dataset.name;close();});
+ input.addEventListener('keydown',e=>{if(e.key==='Enter'){close();searchRoute();}if(e.key==='Escape')close();});
+ document.addEventListener('click',e=>{if(!e.target.closest('#'+id)&&!e.target.closest('#'+id+'-suggest'))close();});
+}
+setupSuggest('from');setupSuggest('to');
+function getRoutes(start,goal,limit=3){
+ if(start===goal)return [];
+ const queue=[{station:start,lastLine:null,transfers:0,hops:0,path:[start],legs:[]}];
+ const found=[];
+ while(queue.length&&found.length<limit){
+  queue.sort((a,b)=>a.transfers-b.transfers||a.hops-b.hops);
+  const cur=queue.shift();
+  if(cur.station===goal){found.push(cur);continue;}
+  if(cur.hops>=stationNames.length)continue;
+  for(const edge of adjacency.get(cur.station)||[]){
+   if(cur.path.includes(edge.to))continue;
+   const changed=cur.lastLine!==null&&cur.lastLine.id!==edge.line.id;
+   const legs=cur.legs.map(x=>({...x}));
+   const last=legs[legs.length-1];
+   if(last&&last.line.id===edge.line.id){last.to=edge.to;last.stops.push(edge.to);}
+   else legs.push({line:edge.line,from:cur.station,to:edge.to,stops:[cur.station,edge.to]});
+   queue.push({station:edge.to,lastLine:edge.line,transfers:cur.transfers+(changed?1:0),hops:cur.hops+1,path:[...cur.path,edge.to],legs});
+  }
+ }
+ const seen=new Set();
+ return found.filter(r=>{const sig=r.path.join('>');if(seen.has(sig))return false;seen.add(sig);return true;});
+}
+function renderRoute(route,index){
+ const stops=route.path;
+ let timeline='';
+ stops.forEach((station,i)=>{
+  const first=i===0,last=i===stops.length-1;
+  timeline+='<div class="stop"><div class="stop-name">'+escapeHtml(station)+'</div><div class="stop-caption">'+(first?'出発':last?'到着':'')+'</div>';
+  if(i<stops.length-1){
+   const leg=route.legs.find(l=>l.stops.includes(station)&&l.stops.includes(stops[i+1])&&l.stops.indexOf(station)<l.stops.indexOf(stops[i+1]));
+   if(leg)timeline+='<div class="ride-label"><i class="colorbar" style="background:'+leg.line.color+'"></i>'+escapeHtml(leg.line.group+' '+leg.line.name)+'</div>';
+  }
+  timeline+='</div>';
+ });
+ let transferHtml='';
+ for(let i=1;i<route.legs.length;i++){const st=route.legs[i].from;transferHtml+='<div class="transfer"><span class="transfer-mark">↻</span><span>'+escapeHtml(st)+'で '+escapeHtml(route.legs[i-1].line.name)+' から '+escapeHtml(route.legs[i].line.name)+' に乗換</span></div>';}
+ const segments=route.legs.map(l=>'<span class="segment"><i style="background:'+l.line.color+'"></i>'+escapeHtml(l.line.name)+'　'+escapeHtml(l.from)+' → '+escapeHtml(l.to)+'</span>').join('');
+ return '<article class="route-card"><div class="route-top"><div class="route-label">'+(index===0?'おすすめルート':'別ルート '+index)+'</div><div class="route-stats"><div class="stat"><b>'+route.transfers+'</b><span>乗換</span></div><div class="stat"><b>'+route.hops+'</b><span>区間</span></div></div></div><div class="journey"><div class="timeline">'+stops.map((_,i)=>'<span class="dot '+(i===0?'first':i===stops.length-1?'last':'')+'"></span>'+(i<stops.length-1?'<span class="track"></span>':'')).join('')+'</div><div class="stops">'+timeline+'</div></div>'+transferHtml+'<div class="segment-list">'+segments+'</div></article>';
+}
+function searchRoute(){
+ const from=document.getElementById('from').value.trim(),to=document.getElementById('to').value.trim(),el=document.getElementById('results');
+ if(!from||!to){el.innerHTML='<div class="empty">出発駅と到着駅を入力してください。</div>';return;}
+ if(!stationNames.includes(from)||!stationNames.includes(to)){el.innerHTML='<div class="empty">駅名を候補から選択してください。入力できる駅名は路線一覧に表示されています。</div>';return;}
+ if(from===to){el.innerHTML='<div class="empty">出発駅と到着駅が同じです。</div>';return;}
+ const routes=getRoutes(from,to,3);
+ if(!routes.length){el.innerHTML='<div class="empty">この路線ネットワークでは経路が見つかりませんでした。</div>';return;}
+ const best=routes[0];
+ el.innerHTML='<div class="result-head"><strong>'+escapeHtml(from)+' → '+escapeHtml(to)+'</strong><p>検索結果：'+routes.length+'ルート</p></div>'+routes.map(renderRoute).join('')+'<div class="notice">乗換回数が少ない順、同じ場合は乗車区間が少ない順に表示しています。所要時間・運賃は未設定です。</div>';
+ saveHistory(from,to);
+}
+function saveHistory(from,to){
+ let h=[];try{h=JSON.parse(localStorage.getItem('anaclub2-history')||'[]')}catch{}
+ h=[{from,to},...h.filter(x=>x.from!==from||x.to!==to)].slice(0,6);
+ try{localStorage.setItem('anaclub2-history',JSON.stringify(h))}catch{}
+ renderHistory();
+}
+function renderHistory(){
+ let h=[];try{h=JSON.parse(localStorage.getItem('anaclub2-history')||'[]')}catch{}
+ const el=document.getElementById('history');
+ el.innerHTML=h.length?h.map(x=>'<button class="history-btn" data-from="'+escapeHtml(x.from)+'" data-to="'+escapeHtml(x.to)+'">'+escapeHtml(x.from)+' → '+escapeHtml(x.to)+'</button>').join(''):'<span class="hint">検索履歴はありません。</span>';
+}
+document.getElementById('history').addEventListener('click',e=>{const b=e.target.closest('[data-from]');if(!b)return;document.getElementById('from').value=b.dataset.from;document.getElementById('to').value=b.dataset.to;searchRoute();});
+document.getElementById('search').addEventListener('click',searchRoute);
+document.getElementById('swap').addEventListener('click',()=>{const a=document.getElementById('from'),b=document.getElementById('to'),v=a.value;a.value=b.value;b.value=v;});
+document.getElementById('clear').addEventListener('click',()=>{document.getElementById('from').value='';document.getElementById('to').value='';document.getElementById('results').innerHTML='<div class="empty"><div class="empty-icon">↔</div><strong>ルートを検索してください</strong><p>出発駅と到着駅を入力すると、利用路線と乗換駅を表示します。</p></div>';});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName!=='INPUT')searchRoute();});
+function renderLines(){
+ const groups=[['高麗電気軌道',lines.filter(l=>l.group==='高麗電気軌道')],['前田電気軌道',lines.filter(l=>l.group==='前田電気軌道')],['その他の路線',lines.filter(l=>l.group==='その他の路線')]];
+ document.getElementById('line-groups').innerHTML=groups.map(([name,items])=>'<div><div class="group-title">'+name+'</div><div class="line-chips">'+items.map(l=>'<span class="line-chip"><i style="background:'+l.color+'"></i>'+l.name+'</span>').join('')+'</div></div>').join('');
+}
+renderLines();renderHistory();
+</script>
+</body>
+</html>
