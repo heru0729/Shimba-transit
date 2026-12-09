@@ -135,6 +135,7 @@ const walkingLinks=[
  {id:'walk-maeda-1',from:'前田北口',to:'前田中央',stops:['前田北口','前田中央']},
  {id:'walk-maeda-2',from:'前田中央',to:'西前田',stops:['前田中央','西前田']},
  {id:'walk-maeda-3',from:'西前田',to:'前田本町',stops:['西前田','前田本町']},
+ {id:'walk-maeda-north',from:'前田本町',to:'北前田',stops:['前田本町','北前田']},
  {id:'walk-kitasenri',from:'北千里',to:'千里岬',stops:['北千里','千里岬']}
 ];
 const railBranches=[
@@ -154,7 +155,7 @@ const stationCoords={
 '佐波鉄田本':[1026,806],'佐波鉄富山':[1026,922],
 '富山':[938,922],'平松':[1152,984],'みどりヶ丘':[906,1046],
 '冬月山':[906,1130],'小田原':[1125,380],
-'森林公園':[1261,380],'北前田':[1026,641]
+'森林公園':[1261,380],'北前田':[1026,610]
 };
 const lineByName=Object.fromEntries(lines.map(l=>[l.name,l]));
 // Shape points reproduce the bends in the source network diagram; they are not stations.
@@ -280,11 +281,7 @@ function renderNetworkMap(route,from,to){
   const line=lines.find(l=>l.id===branch.lineId),pts=[stationCoords[branch.from],stationCoords[branch.to]].filter(Boolean);
   if(line&&pts.length===2)svg.appendChild(svgEl('polyline',{points:pts.map(p=>p.join(',')).join(' '),class:'base-line',stroke:line.color}));
  }
- for(const walk of walkingLinks){
-  const pts=walk.stops.map(n=>stationCoords[n]).filter(Boolean);
-  if(pts.length<2)continue;
-  svg.appendChild(svgEl('polyline',{points:pts.map(p=>p.join(',')).join(' '),fill:'none',stroke:'#737b86','stroke-width':4,'stroke-dasharray':'7 7','stroke-linecap':'round','stroke-linejoin':'round'}));
- }
+ // Walking connections are intentionally hidden until a selected route needs them.
  // The original network has several closely spaced parallel tracks; station dots remain individually selectable.
  const labelOffsets={
  '前田港':[10,-8],'原発前':[10,8],'高麗中央':[12,24],'北千里':[-10,-17],
