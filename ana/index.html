@@ -271,12 +271,12 @@ function renderNetworkMap(route,from,to){
   }
  }
 }
+let mapPickNext='from';
 document.getElementById('network-map').addEventListener('click',e=>{
  const name=e.target.closest('[data-station]')?.getAttribute('data-station');if(!name)return;
  const a=document.getElementById('from'),b=document.getElementById('to');
- if(!a.value||a.value===currentFrom&&b.value){a.value=name;}
- else if(!b.value||a.value===b.value){b.value=name;}
- else{a.value=name;b.value='';}
+ if(mapPickNext==='from'){a.value=name;mapPickNext='to';}
+ else{b.value=name;mapPickNext='from';}
  if(a.value&&b.value)searchRoute();
 });
 document.getElementById('network-map').addEventListener('keydown',e=>{
