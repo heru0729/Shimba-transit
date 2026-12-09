@@ -113,18 +113,18 @@ footer{max-width:1080px;margin:18px auto 0;padding:0 18px 28px;color:#858c97;fon
 <footer>※路線・駅・接続関係は、提供された「あなクラ2 路線ネットワーク」図をもとに構成しています。所要時間・運賃・運行時刻は未設定のため表示しません。</footer>
 <script>
 const lines = [
-{id:'high1',group:'高麗電気軌道',name:'1系統',color:'#f7941d',stations:['北千里','千里中央','東千里','高麗中央','高麗']},
+{id:'high1',group:'高麗電気軌道',name:'1系統',color:'#f7941d',stations:['北千里','千里中央','東千里','高麗']},
 {id:'high2',group:'高麗電気軌道',name:'2系統',color:'#d5e51b',stations:['前田港','原発前','高麗中央']},
 {id:'takada',group:'前田電気軌道',name:'高田線',color:'#353535',stations:['高麗中央','初音','盛岡','前田北口']},
 {id:'hiramatsu',group:'その他の路線',name:'平松線',color:'#159b62',stations:['高麗','竹輪みなと','前田中央','田本','富山','平松']},
 {id:'nishitani',group:'その他の路線',name:'西谷線',color:'#1ca9a4',stations:['西谷','西前田','前田中央']},
 {id:'korai',group:'その他の路線',name:'高麗線',color:'#929292',stations:['北千里','東高麗','新小田原']},
-{id:'maeda',group:'その他の路線',name:'前田線',color:'#f15b24',stations:['南前田','田本北口','田本','本前田','東前田']},
+{id:'maeda',group:'その他の路線',name:'前田線',color:'#f15b24',stations:['南前田','本前田','東前田']},
 {id:'sawa',group:'その他の路線',name:'佐波本線',color:'#f477a8',stations:['佐波鉄竹輪みなと','北前田','佐波鉄田本','佐波鉄富山']},
 {id:'hirai',group:'その他の路線',name:'平井線',color:'#32b6df',stations:['高麗','竹輪みなと','前田中央','田本','富山']},
 {id:'iguchi',group:'その他の路線',name:'井口線',color:'#33358b',stations:['高麗','竹輪みなと','前田中央','田本','富山','みどりヶ丘','冬月山']},
 {id:'odawara',group:'その他の路線',name:'小田原線',color:'#c92e36',stations:['高麗','小田原','森林公園']},
-{id:'monorail',group:'その他の路線',name:'モノレール',color:'#0878bd',stations:['森林公園','前田中央']},
+{id:'monorail',group:'その他の路線',name:'モノレール',color:'#0878bd',stations:['前田本町','森林公園']},
 {id:'yamato',group:'その他の路線',name:'大和線',color:'#79c943',stations:['ずんだ','千里岬','大和','前田北口']},
 {id:'takewa',group:'その他の路線',name:'竹輪港線',color:'#8b633f',stations:['初音','港南','竹輪みなと']}
 ];
@@ -137,6 +137,9 @@ const walkingLinks=[
  {id:'walk-maeda-3',from:'西前田',to:'前田本町',stops:['西前田','前田本町']},
  {id:'walk-kitasenri',from:'北千里',to:'千里岬',stops:['北千里','千里岬']}
 ];
+const railBranches=[
+ {lineId:'maeda',from:'南前田',to:'田本北口'}
+];
 const stationNames=[...new Set([...lines.flatMap(l=>l.stations),...walkingLinks.flatMap(w=>w.stops)])];
 const stationCoords={
 '前田港':[729,76],'原発前':[729,182],'高麗中央':[688,286],
@@ -145,18 +148,19 @@ const stationCoords={
 '初音':[688,469],'港南':[790,469],'竹輪みなと':[938,469],
 '盛岡':[740,578],'前田北口':[864,625],'ずんだ':[291,296],
 '千里岬':[427,338],'大和':[526,531],'西谷':[560,666],
-'西前田':[766,666],'前田中央':[906,666],'前田本町':[650,666],'南前田':[880,744],
+'西前田':[766,666],'前田中央':[938,666],'前田本町':[1000,641],'南前田':[880,744],
 '田本北口':[880,828],'田本':[938,828],'本前田':[974,744],
 '東前田':[1069,744],'佐波鉄竹輪みなと':[1026,488],
 '佐波鉄田本':[1026,806],'佐波鉄富山':[1026,922],
 '富山':[938,922],'平松':[1152,984],'みどりヶ丘':[906,1046],
 '冬月山':[906,1130],'小田原':[1125,380],
-'森林公園':[1261,380],'北前田':[1000,641]
+'森林公園':[1261,380],'北前田':[1026,641]
 };
 const lineByName=Object.fromEntries(lines.map(l=>[l.name,l]));
 const adjacency=new Map();
 function addEdge(a,b,edge){if(!adjacency.has(a))adjacency.set(a,[]);if(!adjacency.has(b))adjacency.set(b,[]);adjacency.get(a).push({to:b,...edge});adjacency.get(b).push({to:a,...edge,stops:[...edge.stops].reverse()});}
 for(const line of lines){for(let i=0;i<line.stations.length-1;i++)addEdge(line.stations[i],line.stations[i+1],{type:'rail',line,stops:[line.stations[i],line.stations[i+1]]});}
+for(const branch of railBranches){const line=lines.find(l=>l.id===branch.lineId);if(line)addEdge(branch.from,branch.to,{type:'rail',line,stops:[branch.from,branch.to]});}
 for(const walk of walkingLinks)addEdge(walk.from,walk.to,{type:'walk',walk,stops:walk.stops});
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function setupSuggest(id){
@@ -176,7 +180,7 @@ function setupSuggest(id){
 setupSuggest('from');setupSuggest('to');
 function getRoutes(start,goal,limit=3){
  if(start===goal)return [];
- const maxWalkingLinks=2;
+ const maxWalkingLinks=3;
  const queue=[{station:start,lastLine:null,transfers:0,hops:0,walkCount:0,path:[start],legs:[]}];
  const found=[];
  while(queue.length&&found.length<limit*20){
@@ -261,6 +265,10 @@ function renderNetworkMap(route,from,to){
   if(pts.length<2)continue;
   svg.appendChild(svgEl('polyline',{points:pts.map(p=>p.join(',')).join(' '),class:'base-line',stroke:line.color}));
  }
+ for(const branch of railBranches){
+  const line=lines.find(l=>l.id===branch.lineId),pts=[stationCoords[branch.from],stationCoords[branch.to]].filter(Boolean);
+  if(line&&pts.length===2)svg.appendChild(svgEl('polyline',{points:pts.map(p=>p.join(',')).join(' '),class:'base-line',stroke:line.color}));
+ }
  for(const walk of walkingLinks){
   const pts=walk.stops.map(n=>stationCoords[n]).filter(Boolean);
   if(pts.length<2)continue;
@@ -273,7 +281,7 @@ function renderNetworkMap(route,from,to){
  '新小田原':[-18,-18],'初音':[-43,5],'港南':[-5,-17],'竹輪みなと':[12,5],
  '盛岡':[-12,22],'前田北口':[-14,-15],'ずんだ':[-8,24],'千里岬':[8,-5],
  '大和':[10,5],'西谷':[-8,25],'西前田':[-8,25],'前田中央':[10,5],
- '前田本町':[-10,25],'南前田':[-60,8],'田本北口':[-78,5],'田本':[10,5],'本前田':[-10,-18],
+ '前田本町':[-42,4],'南前田':[-60,8],'田本北口':[-78,5],'田本':[10,5],'本前田':[-10,-18],
  '東前田':[-10,-18],'佐波鉄竹輪みなと':[12,4],'佐波鉄田本':[12,4],
  '佐波鉄富山':[12,4],'富山':[10,5],'平松':[10,4],'みどりヶ丘':[10,5],
  '冬月山':[10,5],'小田原':[-10,-18],'森林公園':[-20,-18],'北前田':[10,-14]
