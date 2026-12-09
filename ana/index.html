@@ -157,6 +157,17 @@ const stationCoords={
 '森林公園':[1261,380],'北前田':[1026,641]
 };
 const lineByName=Object.fromEntries(lines.map(l=>[l.name,l]));
+// Shape points reproduce the bends in the source network diagram; they are not stations.
+const railGeometry={
+ monorail:[[1000,641],[1122,641],[1261,500],[1261,380]]
+};
+function railPoints(line,from,to){
+ const geometry=railGeometry[line.id];
+ if(geometry){
+  return from===line.stations[0]?[...geometry]:[...geometry].reverse();
+ }
+ return [stationCoords[from],stationCoords[to]].filter(Boolean);
+}
 const adjacency=new Map();
 function addEdge(a,b,edge){if(!adjacency.has(a))adjacency.set(a,[]);if(!adjacency.has(b))adjacency.set(b,[]);adjacency.get(a).push({to:b,...edge});adjacency.get(b).push({to:a,...edge,stops:[...edge.stops].reverse()});}
 for(const line of lines){for(let i=0;i<line.stations.length-1;i++)addEdge(line.stations[i],line.stations[i+1],{type:'rail',line,stops:[line.stations[i],line.stations[i+1]]});}
@@ -261,7 +272,7 @@ function renderNetworkMap(route,from,to){
  svg.appendChild(svgEl('rect',{x:0,y:0,width:1344,height:1176,fill:'#fff'}));
  // Rail lines are solid; walking links are always dotted.
  for(const line of lines){
-  const pts=line.stations.map(n=>stationCoords[n]).filter(Boolean);
+  const pts=railGeometry[line.id]||line.stations.map(n=>stationCoords[n]).filter(Boolean);
   if(pts.length<2)continue;
   svg.appendChild(svgEl('polyline',{points:pts.map(p=>p.join(',')).join(' '),class:'base-line',stroke:line.color}));
  }
@@ -289,7 +300,9 @@ function renderNetworkMap(route,from,to){
  // Highlight each selected rail segment in solid blue and walking transfers in dotted blue.
  if(route){
   for(const leg of route.legs){
-   const pts=leg.stops.map(n=>stationCoords[n]).filter(Boolean);
+   const pts=leg.type==='rail'
+    ?railPoints(leg.line,leg.from,leg.to)
+    :leg.stops.map(n=>stationCoords[n]).filter(Boolean);
    if(pts.length<2)continue;
    const points=pts.map(p=>p.join(',')).join(' ');
    svg.appendChild(svgEl('polyline',{points,class:'route-halo'}));
