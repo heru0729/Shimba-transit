@@ -187,7 +187,8 @@ function getRoutes(start,goal,limit=3){
  const seen=new Set();
  return found.filter(r=>{const sig=r.path.join('>');if(seen.has(sig))return false;seen.add(sig);return true;});
 }
-let currentRoutes=[];let currentFrom='';let currentTo='';let activeRouteIndex=0;\nfunction renderRoute(route,index){
+let currentRoutes=[];let currentFrom='';let currentTo='';let activeRouteIndex=0;
+function renderRoute(route,index){
  const stops=route.path;
  let timeline='';
  stops.forEach((station,i)=>{
@@ -289,7 +290,8 @@ document.getElementById('results').addEventListener('click',e=>{
  renderNetworkMap(currentRoutes[activeRouteIndex],currentFrom,currentTo);
 });
 renderNetworkMap(null,'','');
-\nfunction saveHistory(from,to){
+
+function saveHistory(from,to){
  let h=[];try{h=JSON.parse(localStorage.getItem('anaclub2-history')||'[]')}catch{}
  h=[{from,to},...h.filter(x=>x.from!==from||x.to!==to)].slice(0,6);
  try{localStorage.setItem('anaclub2-history',JSON.stringify(h))}catch{}
