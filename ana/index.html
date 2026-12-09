@@ -169,11 +169,67 @@ function railPoints(line,from,to){
  }
  return [stationCoords[from],stationCoords[to]].filter(Boolean);
 }
+// Each line's platform at a station is a distinct graph node.
+const platformMeta=new Map();
+const platformsByStation=new Map();
+function platformId(lineId,station){return lineId+'::'+station;}
+function registerPlatform(lineId,station){
+ const id=platformId(lineId,station);
+ if(!platformMeta.has(id))platformMeta.set(id,{id,lineId,station});
+ if(!platformsByStation.has(station))platformsByStation.set(station,[]);
+ if(!platformsByStation.get(station).includes(id))platformsByStation.get(station).push(id);
+ return id;
+}
+for(const line of lines)for(const station of line.stations)registerPlatform(line.id,station);
+for(const branch of railBranches){registerPlatform(branch.lineId,branch.from);registerPlatform(branch.lineId,branch.to);}
+for(const walk of walkingLinks)for(const station of [walk.from,walk.to]){
+ if(!platformsByStation.has(station)||!platformsByStation.get(station).length){
+  const id='walk::'+station;
+  platformMeta.set(id,{id,lineId:null,station});
+  platformsByStation.set(station,[id]);
+ }
+}
 const adjacency=new Map();
-function addEdge(a,b,edge){if(!adjacency.has(a))adjacency.set(a,[]);if(!adjacency.has(b))adjacency.set(b,[]);adjacency.get(a).push({to:b,...edge});adjacency.get(b).push({to:a,...edge,stops:[...edge.stops].reverse()});}
-for(const line of lines){for(let i=0;i<line.stations.length-1;i++)addEdge(line.stations[i],line.stations[i+1],{type:'rail',line,stops:[line.stations[i],line.stations[i+1]]});}
-for(const branch of railBranches){const line=lines.find(l=>l.id===branch.lineId);if(line)addEdge(branch.from,branch.to,{type:'rail',line,stops:[branch.from,branch.to]});}
-for(const walk of walkingLinks)addEdge(walk.from,walk.to,{type:'walk',walk,stops:walk.stops});
+function addEdge(a,b,edge){
+ if(a===b)return;
+ if(!adjacency.has(a))adjacency.set(a,[]);
+ if(!adjacency.has(b))adjacency.set(b,[]);
+ adjacency.get(a).push({to:b,...edge});
+ adjacency.get(b).push({to:a,...edge,from:b,to:a,stops:[...edge.stops].reverse()});
+}
+for(const line of lines){
+ for(let i=0;i<line.stations.length-1;i++){
+  const from=platformId(line.id,line.stations[i]),to=platformId(line.id,line.stations[i+1]);
+  addEdge(from,to,{type:'rail',line,fromStation:line.stations[i],toStation:line.stations[i+1],stops:[line.stations[i],line.stations[i+1]]});
+ }
+}
+for(const branch of railBranches){
+ const line=lines.find(l=>l.id===branch.lineId);
+ if(line)addEdge(platformId(branch.lineId,branch.from),platformId(branch.lineId,branch.to),{type:'rail',line,fromStation:branch.from,toStation:branch.to,stops:[branch.from,branch.to]});
+}
+// Only stations with multiple physical dots in the source diagram get platform-to-platform transfer edges.
+const interchangeGroups=[
+ {station:'高麗中央',lineIds:['high2','takada']},
+ {station:'高麗',lineIds:['high1','hiramatsu','hirai','iguchi','odawara']},
+ {station:'初音',lineIds:['takada','takewa']},
+ {station:'竹輪みなと',lineIds:['hiramatsu','hirai','iguchi','takewa']},
+ {station:'前田中央',lineIds:['hiramatsu','nishitani','hirai','iguchi']},
+ {station:'田本',lineIds:['hiramatsu','hirai','iguchi']},
+ {station:'富山',lineIds:['hiramatsu','hirai','iguchi']}
+];
+for(const group of interchangeGroups){
+ const ids=group.lineIds.map(id=>platformId(id,group.station)).filter(id=>platformMeta.has(id));
+ for(let i=0;i<ids.length;i++)for(let j=i+1;j<ids.length;j++){
+  addEdge(ids[i],ids[j],{type:'transfer',station:group.station,fromStation:group.station,toStation:group.station,stops:[group.station,group.station]});
+ }
+}
+// Inter-station walking links connect platform nodes at each end; they remain distinct from in-station transfers.
+for(const walk of walkingLinks){
+ const fromIds=platformsByStation.get(walk.from)||[],toIds=platformsByStation.get(walk.to)||[];
+ for(const fromId of fromIds)for(const toId of toIds){
+  addEdge(fromId,toId,{type:'walk',walk,fromStation:walk.from,toStation:walk.to,stops:[walk.from,walk.to]});
+ }
+}
 function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function setupSuggest(id){
  const input=document.getElementById(id),box=document.getElementById(id+'-suggest');
@@ -193,50 +249,66 @@ setupSuggest('from');setupSuggest('to');
 function getRoutes(start,goal,limit=3){
  if(start===goal)return [];
  const maxWalkingLinks=3;
- const queue=[{station:start,lastLine:null,transfers:0,hops:0,walkCount:0,path:[start],legs:[]}];
+ const starts=platformsByStation.get(start)||[];
+ const goals=new Set(platformsByStation.get(goal)||[]);
+ if(!starts.length||!goals.size)return [];
+ const queue=starts.map(node=>({node,lastLine:null,transfers:0,hops:0,walkCount:0,pathNodes:[node],legs:[]}));
  const found=[];
- while(queue.length&&found.length<limit*20){
+ while(queue.length&&found.length<limit*30){
   queue.sort((a,b)=>a.walkCount-b.walkCount||a.transfers-b.transfers||a.hops-b.hops);
   const cur=queue.shift();
-  if(cur.station===goal){found.push(cur);continue;}
-  if(cur.hops>=stationNames.length)continue;
-  for(const edge of adjacency.get(cur.station)||[]){
+  if(goals.has(cur.node)){found.push(cur);continue;}
+  if(cur.hops>=platformMeta.size+4)continue;
+  for(const edge of adjacency.get(cur.node)||[]){
    if(edge.type==='walk'&&cur.walkCount>=maxWalkingLinks)continue;
-   const extension=edge.stops.slice(1);
-   if(extension.some(n=>cur.path.includes(n)))continue;
-   const path=[...cur.path,...extension];
-   const legs=cur.legs.map(x=>({...x,stops:[...x.stops]}));
-   if(edge.type==='walk'){
-    legs.push({type:'walk',from:cur.station,to:edge.to,stops:edge.stops});
-   }else{
+   if(cur.pathNodes.includes(edge.to))continue;
+   const fromMeta=platformMeta.get(cur.node),toMeta=platformMeta.get(edge.to);
+   const legs=cur.legs.map(x=>({...x,stops:[...x.stops],nodeStops:[...x.nodeStops]}));
+   if(edge.type==='rail'){
     const last=legs[legs.length-1];
-    if(last&&last.type==='rail'&&last.line.id===edge.line.id){last.to=edge.to;last.stops.push(edge.to);}
-    else legs.push({type:'rail',line:edge.line,from:cur.station,to:edge.to,stops:[cur.station,edge.to]});
+    if(last&&last.type==='rail'&&last.line.id===edge.line.id&&last.toNode===cur.node){
+     last.to=toMeta.station;last.toNode=edge.to;last.stops.push(toMeta.station);last.nodeStops.push(edge.to);
+    }else{
+     legs.push({type:'rail',line:edge.line,from:fromMeta.station,to:toMeta.station,fromNode:cur.node,toNode:edge.to,stops:[fromMeta.station,toMeta.station],nodeStops:[cur.node,edge.to]});
+    }
+   }else if(edge.type==='transfer'){
+    legs.push({type:'transfer',from:fromMeta.station,to:toMeta.station,fromNode:cur.node,toNode:edge.to,stops:[fromMeta.station,toMeta.station],nodeStops:[cur.node,edge.to]});
+   }else{
+    legs.push({type:'walk',from:fromMeta.station,to:toMeta.station,fromNode:cur.node,toNode:edge.to,stops:[fromMeta.station,toMeta.station],nodeStops:[cur.node,edge.to]});
    }
    const nextLine=edge.type==='rail'?edge.line:cur.lastLine;
-   const changed=edge.type==='rail'&&cur.lastLine!==null&&cur.lastLine.id!==edge.line.id;
-   queue.push({station:edge.to,lastLine:nextLine,transfers:cur.transfers+(changed?1:0),hops:cur.hops+(edge.type==='rail'?1:0),walkCount:cur.walkCount+(edge.type==='walk'?1:0),path,legs});
+   queue.push({
+    node:edge.to,lastLine:nextLine,
+    transfers:cur.transfers+(edge.type==='transfer'?1:0),
+    hops:cur.hops+(edge.type==='rail'?1:0),
+    walkCount:cur.walkCount+(edge.type==='walk'?1:0),
+    pathNodes:[...cur.pathNodes,edge.to],legs
+   });
   }
  }
+ const normalized=found.map(route=>{
+  const path=route.pathNodes.map(node=>platformMeta.get(node).station);
+  return {...route,path};
+ });
  const seen=new Set();
- return found.filter(r=>{
-  const sig=r.path.join('>');
+ return normalized.filter(route=>{
+  const sig=route.pathNodes.join('>');
   if(seen.has(sig))return false;
-  seen.add(sig);
-  return true;
+  seen.add(sig);return true;
  }).slice(0,limit);
 }
 let currentRoutes=[];let currentFrom='';let currentTo='';let activeRouteIndex=0;
 function renderRoute(route,index){
- const stops=route.path;
+ const nodes=route.pathNodes.map(node=>platformMeta.get(node));
  let timeline='';
- stops.forEach((station,i)=>{
-  const first=i===0,last=i===stops.length-1;
-  timeline+='<div class="stop"><div class="stop-name">'+escapeHtml(station)+'</div><div class="stop-caption">'+(first?'出発':last?'到着':'')+'</div>';
-  if(i<stops.length-1){
-   const leg=route.legs.find(l=>l.stops.includes(station)&&l.stops.includes(stops[i+1])&&l.stops.indexOf(station)<l.stops.indexOf(stops[i+1]));
+ nodes.forEach((meta,i)=>{
+  const first=i===0,last=i===nodes.length-1;
+  timeline+='<div class="stop"><div class="stop-name">'+escapeHtml(meta.station)+'</div><div class="stop-caption">'+(first?'出発':last?'到着':meta.station===nodes[i-1]?.station?'駅構内乗換':'')+'</div>';
+  if(i<nodes.length-1){
+   const leg=route.legs.find(l=>l.nodeStops.includes(route.pathNodes[i])&&l.nodeStops.includes(route.pathNodes[i+1])&&l.nodeStops.indexOf(route.pathNodes[i])<l.nodeStops.indexOf(route.pathNodes[i+1]));
    if(leg){
     if(leg.type==='walk')timeline+='<div class="ride-label"><i class="colorbar" style="background:repeating-linear-gradient(90deg,#777 0 4px,transparent 4px 7px)"></i>徒歩</div>';
+    else if(leg.type==='transfer')timeline+='<div class="ride-label"><i class="colorbar" style="background:#8b929c"></i>駅構内乗換</div>';
     else timeline+='<div class="ride-label"><i class="colorbar" style="background:'+leg.line.color+'"></i>'+escapeHtml(leg.line.group+' '+leg.line.name)+'</div>';
    }
   }
@@ -244,10 +316,11 @@ function renderRoute(route,index){
  });
  const segments=route.legs.map(l=>l.type==='walk'
   ?'<span class="segment"><i style="background:repeating-linear-gradient(90deg,#777 0 4px,transparent 4px 7px)"></i>徒歩　'+escapeHtml(l.from)+' → '+escapeHtml(l.to)+'</span>'
-  :'<span class="segment"><i style="background:'+l.line.color+'"></i>'+escapeHtml(l.line.name)+'　'+escapeHtml(l.from)+' → '+escapeHtml(l.to)+'</span>').join('');
- const railLegs=route.legs.filter(l=>l.type==='rail');
- const transfers=Math.max(0,railLegs.length-1);
- return '<article class="route-card '+(index===0?'selected':'')+'" data-route="'+index+'"><div class="route-top"><div class="route-label">'+(index===0?'おすすめルート':'別ルート '+index)+'</div><div class="route-stats"><div class="stat"><b>'+transfers+'</b><span>乗換</span></div><div class="stat"><b>'+route.walkCount+'</b><span>徒歩区間</span></div></div></div><div class="journey"><div class="timeline">'+stops.map((_,i)=>'<span class="dot '+(i===0?'first':i===stops.length-1?'last':'')+'"></span>'+(i<stops.length-1?'<span class="track"></span>':'')).join('')+'</div><div class="stops">'+timeline+'</div></div><div class="segment-list">'+segments+'</div></article>';
+  :l.type==='transfer'
+   ?'<span class="segment"><i style="background:#8b929c"></i>'+escapeHtml(l.from)+'駅構内で乗換</span>'
+   :'<span class="segment"><i style="background:'+l.line.color+'"></i>'+escapeHtml(l.line.name)+'　'+escapeHtml(l.from)+' → '+escapeHtml(l.to)+'</span>').join('');
+ const transfers=route.transfers;
+ return '<article class="route-card '+(index===0?'selected':'')+'" data-route="'+index+'"><div class="route-top"><div class="route-label">'+(index===0?'おすすめルート':'別ルート '+index)+'</div><div class="route-stats"><div class="stat"><b>'+transfers+'</b><span>乗換</span></div><div class="stat"><b>'+route.walkCount+'</b><span>徒歩区間</span></div></div></div><div class="journey"><div class="timeline">'+nodes.map((_,i)=>'<span class="dot '+(i===0?'first':i===nodes.length-1?'last':'')+'"></span>'+(i<nodes.length-1?'<span class="track"></span>':'')).join('')+'</div><div class="stops">'+timeline+'</div></div><div class="segment-list">'+segments+'</div></article>';
 }
 function searchRoute(){
  const from=document.getElementById('from').value.trim(),to=document.getElementById('to').value.trim(),el=document.getElementById('results');
@@ -297,6 +370,7 @@ function renderNetworkMap(route,from,to){
  // Highlight each selected rail segment in solid blue and walking transfers in dotted blue.
  if(route){
   for(const leg of route.legs){
+   if(leg.type==='transfer')continue;
    const pts=leg.type==='rail'
     ?railPoints(leg.line,leg.from,leg.to)
     :leg.stops.map(n=>stationCoords[n]).filter(Boolean);
@@ -310,7 +384,9 @@ function renderNetworkMap(route,from,to){
  // Station nodes and labels.
  for(const name of stationNames){
   const p=stationCoords[name];if(!p)continue;
-  svg.appendChild(svgEl('circle',{cx:p[0],cy:p[1],r:6,class:'station-dot','data-station':name,tabindex:0,role:'button','aria-label':name+'駅'}));
+  const platformIds=platformsByStation.get(name)||[];
+  const offsets=platformIds.length>1?platformIds.map((_,i)=>[(i-(platformIds.length-1)/2)*8,0]):[[0,0]];
+  offsets.forEach(([ox,oy],i)=>svg.appendChild(svgEl('circle',{cx:p[0]+ox,cy:p[1]+oy,r:5.5,class:'station-dot','data-station':name,tabindex:i===0?0:-1,role:'button','aria-label':name+'駅・'+(i+1)+'番ホーム'})));
   const [dx,dy]=labelOffsets[name]||[10,-10];
   svg.appendChild(svgEl('text',{x:p[0]+dx,y:p[1]+dy,class:'station-label'},name));
  }
