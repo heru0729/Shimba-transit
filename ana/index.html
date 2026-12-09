@@ -130,8 +130,11 @@ const lines = [
 ];
 const walkingLinks=[
  {id:'walk-toyama',from:'富山',to:'佐波鉄富山',stops:['富山','佐波鉄富山']},
- {id:'walk-tamoto',from:'田本',to:'田本北口',stops:['田本','佐波鉄田本','田本北口']},
- {id:'walk-maeda-honcho',from:'前田北口',to:'前田本町',stops:['前田北口','前田中央','西前田','前田本町']},
+ {id:'walk-tamoto-1',from:'田本',to:'佐波鉄田本',stops:['田本','佐波鉄田本']},
+ {id:'walk-tamoto-2',from:'佐波鉄田本',to:'田本北口',stops:['佐波鉄田本','田本北口']},
+ {id:'walk-maeda-1',from:'前田北口',to:'前田中央',stops:['前田北口','前田中央']},
+ {id:'walk-maeda-2',from:'前田中央',to:'西前田',stops:['前田中央','西前田']},
+ {id:'walk-maeda-3',from:'西前田',to:'前田本町',stops:['西前田','前田本町']},
  {id:'walk-kitasenri',from:'北千里',to:'千里岬',stops:['北千里','千里岬']}
 ];
 const stationNames=[...new Set([...lines.flatMap(l=>l.stations),...walkingLinks.flatMap(w=>w.stops)])];
@@ -173,7 +176,7 @@ function setupSuggest(id){
 setupSuggest('from');setupSuggest('to');
 function getRoutes(start,goal,limit=3){
  if(start===goal)return [];
- const maxWalkingLinks=1;
+ const maxWalkingLinks=2;
  const queue=[{station:start,lastLine:null,transfers:0,hops:0,walkCount:0,path:[start],legs:[]}];
  const found=[];
  while(queue.length&&found.length<limit*20){
