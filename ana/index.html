@@ -68,7 +68,7 @@ main{max-width:1080px;margin:28px auto;padding:0 18px}
 .segment{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:6px;padding:5px 8px;font-size:11px;color:#4e5662}
 .segment i{width:15px;height:4px;border-radius:4px}
 .notice{padding:12px 16px;color:#68717d;font-size:11px;line-height:1.6;background:#fafbfc;border-top:1px solid var(--line)}
-.map-panel{margin-top:18px;padding:16px}.map-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}.map-head strong{font-size:14px}.map-help{font-size:11px;color:var(--muted)}.map-frame{width:100%;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:10px}.network-map{display:block;width:100%;height:auto;min-width:640px}.network-map .base-line{fill:none;stroke-width:7;stroke-linecap:round;stroke-linejoin:round;opacity:.88}.network-map .station-dot{fill:#fff;stroke:#28313c;stroke-width:2.5;cursor:pointer}.network-map .station-dot:hover{stroke:#1769aa;stroke-width:5}.network-map .station-label{font: bold 16px system-ui,sans-serif;fill:#27313d;paint-order:stroke;stroke:#fff;stroke-width:5px;stroke-linejoin:round;pointer-events:none}.network-map .route-halo{fill:none;stroke:#fff;stroke-width:17;stroke-linecap:round;stroke-linejoin:round}.network-map .route-line{fill:none;stroke:#1677ff;stroke-width:10;stroke-linecap:round;stroke-linejoin:round}.network-map .route-node{fill:#fff;stroke:#1677ff;stroke-width:5}.network-map .route-node.origin{fill:#19a36b;stroke:#fff;stroke-width:3}.network-map .route-node.destination{fill:#e04b4b;stroke:#fff;stroke-width:3}.network-map .transfer-node{fill:#ffd166;stroke:#20242b;stroke-width:3}.route-card{cursor:pointer}.route-card.selected{background:#f3f8ff;box-shadow:inset 3px 0 #1769aa}.lower{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+.map-panel{margin-top:18px;padding:16px}.map-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}.map-head strong{font-size:14px}.map-help{font-size:11px;color:var(--muted)}.map-frame{width:100%;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:10px}.network-map{display:block;width:100%;height:auto;min-width:640px}.network-map .base-line{fill:none;stroke-width:7;stroke-linecap:round;stroke-linejoin:round;opacity:.88}.network-map .station-dot{fill:#fff;stroke:#28313c;stroke-width:2.5;cursor:pointer}.network-map .station-dot:hover{stroke:#1769aa;stroke-width:5}.network-map .platform-box{fill:#fff;stroke:#28313c;stroke-width:2.5;cursor:pointer}.network-map .platform-bar{stroke-width:3.5;stroke-linecap:round;pointer-events:none}.network-map .platform-box:hover{stroke:#1769aa;stroke-width:4}.network-map .station-label-bg{fill:#fff;fill-opacity:.96;stroke:#fff;stroke-width:5;stroke-linejoin:round;pointer-events:none}.network-map .station-label{font:bold 16px system-ui,sans-serif;fill:#27313d;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round;pointer-events:none}.network-map .route-halo{fill:none;stroke:#fff;stroke-width:17;stroke-linecap:round;stroke-linejoin:round}.network-map .route-line{fill:none;stroke:#1677ff;stroke-width:10;stroke-linecap:round;stroke-linejoin:round}.network-map .route-node{fill:#fff;stroke:#1677ff;stroke-width:5}.network-map .route-node.origin{fill:#19a36b;stroke:#fff;stroke-width:3}.network-map .route-node.destination{fill:#e04b4b;stroke:#fff;stroke-width:3}.network-map .transfer-node{fill:#ffd166;stroke:#20242b;stroke-width:3}.route-card{cursor:pointer}.route-card.selected{background:#f3f8ff;box-shadow:inset 3px 0 #1769aa}.lower{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
 .info-panel{padding:16px}
 .info-title{font-size:12px;font-weight:800;margin-bottom:10px}
 .line-groups{display:grid;gap:11px}
@@ -381,14 +381,37 @@ function renderNetworkMap(route,from,to){
    else svg.appendChild(svgEl('polyline',{points,class:'route-line'}));
   }
  }
- // Station nodes and labels.
+ // Station nodes: multi-platform stations are grouped into one rounded interchange box.
+ const placedLabels=[];
  for(const name of stationNames){
   const p=stationCoords[name];if(!p)continue;
   const platformIds=platformsByStation.get(name)||[];
-  const offsets=platformIds.length>1?platformIds.map((_,i)=>[(i-(platformIds.length-1)/2)*8,0]):[[0,0]];
-  offsets.forEach(([ox,oy],i)=>svg.appendChild(svgEl('circle',{cx:p[0]+ox,cy:p[1]+oy,r:5.5,class:'station-dot','data-station':name,tabindex:i===0?0:-1,role:'button','aria-label':name+'駅・'+(i+1)+'番ホーム'})));
+  if(platformIds.length>1){
+   const barGap=7,barWidth=4,boxWidth=Math.max(22,platformIds.length*barGap+8),boxHeight=18;
+   svg.appendChild(svgEl('rect',{x:p[0]-boxWidth/2,y:p[1]-boxHeight/2,width:boxWidth,height:boxHeight,rx:5,ry:5,class:'platform-box','data-station':name,tabindex:0,role:'button','aria-label':name+'駅・'+platformIds.length+'路線接続'}));
+   platformIds.forEach((id,i)=>{
+    const line=lines.find(item=>item.id===platformMeta.get(id)?.lineId);
+    const x=p[0]+(i-(platformIds.length-1)/2)*barGap;
+    svg.appendChild(svgEl('line',{x1:x,y1:p[1]-5,x2:x,y2:p[1]+5,class:'platform-bar',stroke:line?.color||'#536171'}));
+   });
+  }else{
+   svg.appendChild(svgEl('circle',{cx:p[0],cy:p[1],r:5.5,class:'station-dot','data-station':name,tabindex:0,role:'button','aria-label':name+'駅'}));
+  }
   const [dx,dy]=labelOffsets[name]||[10,-10];
-  svg.appendChild(svgEl('text',{x:p[0]+dx,y:p[1]+dy,class:'station-label'},name));
+  const width=Math.max(26,name.length*16+8),height=23;
+  const candidates=[[dx,dy],[dx,dy-25],[dx,dy+27],[dx+width/2+12,dy],[dx-width-12,dy]];
+  let chosen=candidates[0],rect=null;
+  for(const [cx,cy] of candidates){
+   const x=p[0]+cx,y=p[1]+cy-height+5;
+   const candidate={x:x-4,y:y-2,w:width,h:height};
+   const collision=placedLabels.some(r=>candidate.x<r.x+r.w+3&&candidate.x+candidate.w+3>r.x&&candidate.y<r.y+r.h+3&&candidate.y+candidate.h+3>r.y);
+   if(!collision){chosen=[cx,cy];rect=candidate;break;}
+  }
+  if(!rect){const [cx,cy]=chosen;rect={x:p[0]+cx-4,y:p[1]+cy-height+3,w:width,h:height};}
+  placedLabels.push(rect);
+  const [lx,ly]=chosen;
+  svg.appendChild(svgEl('rect',{x:rect.x,y:rect.y,width:rect.w,height:rect.h,rx:4,class:'station-label-bg'}));
+  svg.appendChild(svgEl('text',{x:p[0]+lx,y:p[1]+ly,class:'station-label'},name));
  }
  if(route){
   const visited=[...new Set(route.path)];
